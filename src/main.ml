@@ -191,11 +191,11 @@ let process_untyped filename =
     Clflags.error_style := Some Misc.Error_style.Contextual;
     Clflags.include_dirs := Config.includes () @ Clflags.include_dirs.contents;
     let process_structure info =
-      let parsetree = Compile_common.parse_impl info in
+      let parsetree = Utils.parse_impl info in
       untyped_on_structure info parsetree
     in
     let process_signature info =
-      let parsetree = Compile_common.parse_intf info in
+      let parsetree = Utils.parse_intf info in
       untyped_on_signature info parsetree
     in
     if String.ends_with filename ~suffix:".ml"

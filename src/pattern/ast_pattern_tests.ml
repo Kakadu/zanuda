@@ -27,11 +27,11 @@ let translate filename =
     in
     parsetree, typedtree
   with
-  | Typecore.Error (_, _, _) as exc ->
+  (* | Typecore.Error (_, _, _) as exc ->
     Location.report_exception Format.std_formatter exc;
     Format.printf "\n%!";
     raise_notrace
-      (Failure (Printf.sprintf "Typecheck error at %s line %d" __FILE__ __LINE__))
+      (Failure (Printf.sprintf "Typecheck error at %s line %d" __FILE__ __LINE__)) *)
   | x -> raise x
 ;;
 

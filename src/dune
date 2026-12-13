@@ -28,7 +28,7 @@
  (libraries base compiler-libs.common sexplib unix yojson Tast_pattern)
  (preprocess
   (pps
-   ppx_optcomp
+   ppx_optcomp_nobase
    ppx_sexp_conv
    ppx_expect_nobase
    ;

@@ -696,8 +696,31 @@ let pp_path = Format_doc.compat Path.print
 
 let source_of_info info = info.Compile_common.source_file
 
-[%%else]
+[%%elif ocaml_version < (5, 6, 0)]
 
 let source_of_info info = Unit_info.source_file info.Compile_common.target
+
+[%%else]
+
+let source_of_info info = Unit_info.human_source_file info.Compile_common.target
+
+[%%endif]
+
+[%%if ocaml_version < (5, 6, 0)]
+
+let parse_impl info = Compile_common.parse_impl info
+let parse_intf info = Compile_common.parse_intf info
+
+[%%else]
+
+let parse_impl info =
+  let open Compile_common in
+  (parse_impl info).Parse_result.ast
+;;
+
+let parse_intf info =
+  let open Compile_common in
+  (parse_intf info).Parse_result.ast
+;;
 
 [%%endif]
