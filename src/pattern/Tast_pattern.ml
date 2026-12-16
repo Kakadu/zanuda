@@ -348,6 +348,14 @@ let path xs =
         k)
       else fail loc "path"
     | Path.Pdot (next, id), id0 :: ids when cmp_names id id0 -> helper ids ctx loc next k
+    | Path.Pident id, ids ->
+      (* Since OCaml 5.6, Stdlib submodules are referred to by their mangled
+         names in type paths, e.g. [Stdlib__Hashtbl] instead of [Stdlib.Hashtbl] *)
+      if cmp_names (Ident.name id) (String.concat "__" (List.rev ids))
+      then (
+        ctx.matched <- ctx.matched + 1;
+        k)
+      else fail loc "path"
     | Path.Papply _, _ -> fail loc "path got Papply"
     | _ -> fail loc (sprintf "path %s" (String.concat "." xs))
   in

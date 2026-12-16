@@ -52,6 +52,21 @@ let not_skippable_ident id =
   && not (Base.String.equal name "let+")
 ;;
 
+[%%if ocaml_version < (5, 6, 0)]
+
+let value_id_of_sig_item = function
+  | { Typedtree.sig_desc = Typedtree.Tsig_value { val_id = id } } -> Some id
+  | _ -> None
+
+[%%else]
+
+let value_id_of_sig_item = function
+  | { Typedtree.sig_desc = Typedtree.Tsig_value { val_id = id } } -> Some id
+  | { Typedtree.sig_desc = Typedtree.Tsig_primitive { prim_id = id } } -> Some id
+  | _ -> None
+
+[%%endif]
+
 let collect_from_mli_tree (is_wrapped : Load_dune.w) filename tree =
   let module_name =
     filename
@@ -75,16 +90,18 @@ let collect_from_mli_tree (is_wrapped : Load_dune.w) filename tree =
       let open Typedtree in
       List.iter
         (function
-          | { sig_desc = Tsig_value { val_id = id } } ->
-            (*Format.printf "found value %s\n" (seed ^ Ident.name id);*)
-            if not_skippable_ident id then add_just_decl (seed ^ "." ^ Ident.name id)
           | { sig_desc =
                 Tsig_module
                   { md_id = Some id; md_type = { mty_desc = Tmty_signature sign } }
             } ->
             (*Format.printf "found module %s\n" (Ident.name id);*)
             collect_from_module (seed ^ "." ^ Ident.name id) sign
-          | _ -> ())
+          | item ->
+            (match value_id_of_sig_item item with
+             | Some id ->
+               (*Format.printf "found value %s\n" (seed ^ Ident.name id);*)
+               if not_skippable_ident id then add_just_decl (seed ^ "." ^ Ident.name id)
+             | None -> ()))
         sig_items
   in
   collect_from_module
