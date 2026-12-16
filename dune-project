@@ -34,7 +34,7 @@
      (< 5.4.0))
     (and
      (>= 5.5.0)
-     (< 5.6.0))))
+     (< 5.7.0))))
   (yojson
    (>= 2.0.0))
   ; (ppxlib
@@ -48,7 +48,7 @@
   sexplib
   dune-build-info
   ppx_expect_nobase
-  ppx_optcomp
+  ppx_optcomp_nobase
   ppx_sexp_conv
   (base :with-test)
   (ppx_inline_test :with-test)

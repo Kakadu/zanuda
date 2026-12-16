@@ -14,13 +14,13 @@ depends: [
   "dune" {>= "3.4"}
   "ocaml"
     {>= "4.14.2" & < "5.0.0" | >= "5.3.0" & < "5.4.0" |
-     >= "5.5.0" & < "5.6.0"}
+     >= "5.5.0" & < "5.7.0"}
   "yojson" {>= "2.0.0"}
   "angstrom" {>= "0.15.0" & <= "0.16.0"}
   "sexplib"
   "dune-build-info"
   "ppx_expect_nobase"
-  "ppx_optcomp"
+  "ppx_optcomp_nobase"
   "ppx_sexp_conv"
   "base" {with-test}
   "ppx_inline_test" {with-test}
