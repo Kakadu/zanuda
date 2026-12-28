@@ -31,3 +31,19 @@ include struct
       | None -> _menhir_action_1 ()
       | _ -> ()
 end
+
+let ((_, _) as _pair) = (1, 2)
+let first = fst _pair + snd _pair
+
+let local x =
+  let ((_, _) as _local) = x in
+  snd _local
+
+let argument ((_, _) as _arg) = fst _arg
+
+let cases = function
+  | Some (_ as _value) when _value > 0 -> true
+  | _ -> false
+
+let unused ((x, _) as _unused) = x
+let shadowed (_ as _outer) = fun _outer -> _outer + 1

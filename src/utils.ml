@@ -595,6 +595,27 @@ let describe_as_clippy_json
     ]
 ;;
 
+(* The compiler added a UID to variable and alias patterns in OCaml 5. *)
+[%%if ocaml_version < (5, 0, 0)]
+
+let pattern_binding (type k) (pat : k Typedtree.general_pattern) =
+  match pat.pat_desc with
+  | Typedtree.Tpat_var (id, name) -> Some (id, name.loc)
+  | Typedtree.Tpat_alias (_, id, name) -> Some (id, name.loc)
+  | _ -> None
+;;
+
+[%%else]
+
+let pattern_binding (type k) (pat : k Typedtree.general_pattern) =
+  match pat.pat_desc with
+  | Typedtree.Tpat_var (id, name, _) -> Some (id, name.loc)
+  | Typedtree.Tpat_alias (_, id, name, _) -> Some (id, name.loc)
+  | _ -> None
+;;
+
+[%%endif]
+
 exception Ident_is_found of Location.t
 
 let no_ident_iterator ident =

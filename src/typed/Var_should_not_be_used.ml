@@ -45,30 +45,6 @@ let length_of_loc loc =
   loc.Location.loc_end.Lexing.pos_cnum - loc.Location.loc_start.Lexing.pos_cnum
 ;;
 
-let has_occurences txt e =
-  try
-    let it = Utils.no_ident_iterator txt in
-    it.expr it e;
-    false
-  with
-  | Utils.Ident_is_found loc ->
-    let loc_len = length_of_loc loc in
-    let strlen = String.length (Ident.name txt) in
-    if loc_len = strlen
-    then
-      (* let __ =Format.printf "ident '%a' found at %a\n%!" Ident.print txt Location.print_loc loc; *)
-      true
-    else
-      (* Format.eprintf
-        "Ident '%s' found but omitted. strlen=%d, loclen = %d\n%!"
-        (Ident.name txt)
-        strlen
-        loc_len; *)
-      false
-;;
-
-(* has_ident txt (fun it -> it.expr it e) *)
-
 let is_name_suspicious txt =
   (* TODO(Kakadu): Invent better solution to deal with menhir generated files. *)
   String.starts_with txt ~prefix:"_"
@@ -84,93 +60,28 @@ let is_name_suspicious txt =
 
 let run info (fallback : Tast_iterator.iterator) =
   let source_file = Utils.source_of_info info in
+  (* Match uses by compiler identity so that shadowing cannot trigger an alert.
+     For an alias, highlight only its name, not the entire pattern. *)
+  let bindings = ref Ident.Map.empty in
   { fallback with
-    expr =
+    pat =
+      (fun (type k) self (pat : k Typedtree.general_pattern) ->
+        (match Utils.pattern_binding pat with
+         | Some (id, loc) when is_name_suspicious (Ident.name id) ->
+           bindings := Ident.Map.add id loc !bindings
+         | _ -> ());
+        fallback.pat self pat)
+  ; expr =
       (fun self expr ->
-        fallback.expr self expr;
-        Tast_pattern.(
-          parse
-            (texp_function_body __ __
-             |> map2 ~f:(fun pats expr -> `Fbody (pats, expr))
-             ||| (texp_function_cases __ __
-                  |> map2 ~f:(fun args cases -> `Fcases (args, cases)))
-             ||| (texp_let (value_binding (tpat_id __') __ ^:: nil) __
-                  |> map3 ~f:(fun pat pat_rhs expr -> `Let1 (pat, pat_rhs, expr)))))
-          expr.exp_loc
-          expr
-          ~on_error:(fun _ () -> ())
-          (fun founds () ->
-            match founds with
-            | `Fbody (args, ebody) ->
-              List.iter
-                (fun (_, (txt, loc)) ->
-                  if is_name_suspicious (Ident.name txt)
-                  then
-                    if has_occurences txt ebody
-                    then Collected_lints.add ~loc (report ~loc ~filename:source_file txt))
-                args
-            | `Fcases (args, cases) ->
-              List.iter
-                (fun (_, (txt, loc)) ->
-                  if is_name_suspicious (Ident.name txt)
-                  then
-                    List.iter
-                      (fun case ->
-                        if has_occurences txt case.Typedtree.c_rhs
-                        then
-                          Collected_lints.add ~loc (report ~loc ~filename:source_file txt))
-                      cases)
-                args
-            | `Let1 (argid, _rhs, wher) when is_name_suspicious (Ident.name argid.txt) ->
-              if has_occurences argid.txt wher
-              then (
-                let loc = argid.loc in
-                Collected_lints.add ~loc (report ~loc ~filename:source_file argid.txt))
+        (match expr.exp_desc with
+         | Typedtree.Texp_ident (Path.Pident id, _, _)
+           when length_of_loc expr.exp_loc = String.length (Ident.name id) ->
+           (match Ident.Map.find_opt id !bindings with
+            | Some loc when Config.is_lint_enabled lint_id ->
+              bindings := Ident.Map.remove id !bindings;
+              Collected_lints.add ~loc (report ~loc ~filename:source_file id)
             | _ -> ())
-          ())
-  ; structure =
-      (fun self x ->
-        let loop_vb wher vb =
-          Tast_pattern.(parse (tpat_id __))
-            vb.Typedtree.vb_pat.pat_loc
-            vb.Typedtree.vb_pat
-            ~on_error:(fun _ -> ())
-            (fun id ->
-              if is_name_suspicious (Ident.name id)
-              then (
-                try
-                  let it = Utils.no_ident_iterator id in
-                  it.expr it vb.vb_expr;
-                  List.iter (it.structure_item it) wher
-                with
-                | Utils.Ident_is_found _ ->
-                  let loc = vb.Typedtree.vb_pat.pat_loc in
-                  Collected_lints.add ~loc (report ~loc ~filename:source_file id)))
-          (* match vb.Typedtree.vb_pat.pat_desc with
-             | Tpat_var (id, _) when is_name_suspicious (Ident.name id) ->
-             (try
-             let it = Utils.no_ident_iterator id in
-             it.expr it vb.vb_expr;
-             List.iter (it.structure_item it) wher
-             with
-             | Utils.Ident_is_found ->
-             let loc = vb.Typedtree.vb_pat.pat_loc in
-             Collected_lints.add ~loc (report ~loc ~filename:source_file id))
-             | _ ->
-             (* TODO: support Ppat_as ... *)
-             () *)
-        in
-        let rec loop_str = function
-          | [] -> ()
-          | h :: tl ->
-            let () =
-              match h.Typedtree.str_desc with
-              | Tstr_value (_, vbs) -> List.iter (loop_vb tl) vbs
-              | _ -> ()
-            in
-            loop_str tl
-        in
-        if Config.is_lint_enabled lint_id then loop_str x.Typedtree.str_items;
-        fallback.structure self x)
+         | _ -> ());
+        fallback.expr self expr)
   }
 ;;
